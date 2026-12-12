@@ -1,0 +1,18 @@
+# Modified by gal111111. Build a wheel on demand without publishing to PyPI.
+name: Build wheel
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip wheel . --no-deps --wheel-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prompt-budget-wheel
+          path: dist/*.whl

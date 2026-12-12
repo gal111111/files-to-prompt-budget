@@ -1,0 +1,11 @@
+files-to-prompt-budget
+
+Derived from files-to-prompt 0.6 by Simon Willison and contributors.
+https://github.com/simonw/files-to-prompt/tree/1b234ff6dccb2ca3e56b5c256696558fb85306dc
+Distributed under the Apache License, Version 2.0 (see LICENSE).
+
+Modified by gal111111, December 2026. The fork adds token budgets, focus
+ordering, manifests, previews, scoped file discovery and regression tests.
+The Python package and command were renamed for independent installation.
+Original formats and part of the CLI and tests come from files-to-prompt.
+This independent project is maintained separately from the upstream project.

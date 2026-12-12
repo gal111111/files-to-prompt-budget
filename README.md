@@ -1,271 +1,112 @@
-# files-to-prompt
+# Prompt Budget
 
-[![PyPI](https://img.shields.io/pypi/v/files-to-prompt.svg)](https://pypi.org/project/files-to-prompt/)
-[![Changelog](https://img.shields.io/github/v/release/simonw/files-to-prompt?include_prereleases&label=changelog)](https://github.com/simonw/files-to-prompt/releases)
-[![Tests](https://github.com/simonw/files-to-prompt/actions/workflows/test.yml/badge.svg)](https://github.com/simonw/files-to-prompt/actions/workflows/test.yml)
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://github.com/simonw/files-to-prompt/blob/master/LICENSE)
+Pack **whole files** into a token limit for an AI code review. Put the important
+files first. See what fits before copying anything into a chat.
 
-Concatenate a directory full of files into a single prompt for use with LLMs
+[中文快速開始](README.zh.md) · [Download a wheel](https://github.com/gal111111/files-to-prompt-budget/releases/latest) · [Tests](https://github.com/gal111111/files-to-prompt-budget/actions/workflows/test.yml)
 
-For background on this project see [Building files-to-prompt entirely using Claude 3 Opus](https://simonwillison.net/2024/Apr/8/files-to-prompt/).
+An independent fork of Simon Willison’s [files-to-prompt 0.6](https://github.com/simonw/files-to-prompt/tree/1b234ff6dccb2ca3e56b5c256696558fb85306dc),
+modified by gal111111. The original tool combines files. This fork adds
+token-aware selection, focus patterns, JSON previews and directory-scoped ignore
+rules. It has its own command and package so you can install both.
 
-## Installation
+## Try it on this repository
 
-Install this tool using `pip`:
+Use Python 3.10 or newer. The first measured run downloads the selected
+[tiktoken](https://github.com/openai/tiktoken) vocabulary. Counting then runs locally.
+No API key is needed and no source files are uploaded.
 
-```bash
-pip install files-to-prompt
+```sh
+git clone https://github.com/gal111111/files-to-prompt-budget.git
+cd files-to-prompt-budget
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+prompt-budget files_to_prompt_budget -e py -m --focus 'packing.py' --max-tokens 1400 --dry-run
 ```
 
-## Usage
+Preview the plan on stdout as JSON. Drop `--dry-run` to create the files.
 
-To use `files-to-prompt`, provide the path to one or more files or directories you want to process:
-
-```bash
-files-to-prompt path/to/file_or_directory [path/to/another/file_or_directory ...]
+```sh
+prompt-budget files_to_prompt_budget -e py -m --focus 'packing.py' --max-tokens 1400 \
+  -o review.md --manifest plan.json
 ```
 
-This will output the contents of every file, with each file preceded by its relative path and separated by `---`.
+Example measured on this checkout with `o200k_base`:
 
-### Options
+| Candidate | Tokens in its formatted block | Decision |
+| --- | ---: | --- |
+| packing.py | 716 | Included first by focus |
+| \_\_init\_\_.py | 14 | Included |
+| \_\_main\_\_.py | 31 | Included |
+| cli.py | 1,853 | Skipped |
+| discovery.py | 1,020 | Skipped |
 
-- `-e/--extension <extension>`: Only include files with the specified extension. Can be used multiple times.
+The prompt uses **761 / 1,400 tokens**. Paths, wrappers, line numbers and even
+filenames change the count. File bytes and individual block counts appear in
+`plan.json`. Use the final `tokens` field for the serialized total.
 
-  ```bash
-  files-to-prompt path/to/directory -e txt -e md
-  ```
+## Recipes
 
-- `--include-hidden`: Include files and folders starting with `.` (hidden files and directories).
+**Start with the failing test**, then try implementation files and everything else.
+Quote globs so the shell passes them through unchanged.
 
-  ```bash
-  files-to-prompt path/to/directory --include-hidden
-  ```
-
-- `--ignore <pattern>`: Specify one or more patterns to ignore. Can be used multiple times. Patterns may match file names and directory names, unless you also specify `--ignore-files-only`. Pattern syntax uses [fnmatch](https://docs.python.org/3/library/fnmatch.html), which supports `*`, `?`, `[anychar]`, `[!notchars]` and `[?]` for special character literals.
-  ```bash
-  files-to-prompt path/to/directory --ignore "*.log" --ignore "temp*"
-  ```
-
-- `--ignore-files-only`: Include directory paths which would otherwise be ignored by an `--ignore` pattern.
-
-  ```bash
-  files-to-prompt path/to/directory --ignore-files-only --ignore "*dir*"
-  ```
-
-- `--ignore-gitignore`: Ignore `.gitignore` files and include all files.
-
-  ```bash
-  files-to-prompt path/to/directory --ignore-gitignore
-  ```
-
-- `-c/--cxml`: Output in Claude XML format.
-
-  ```bash
-  files-to-prompt path/to/directory --cxml
-  ```
-
-- `-m/--markdown`: Output as Markdown with fenced code blocks.
-
-  ```bash
-  files-to-prompt path/to/directory --markdown
-  ```
-
-- `-o/--output <file>`: Write the output to a file instead of printing it to the console.
-
-  ```bash
-  files-to-prompt path/to/directory -o output.txt
-  ```
-
-- `-n/--line-numbers`: Include line numbers in the output.
-
-  ```bash
-  files-to-prompt path/to/directory -n
-  ```
-  Example output:
-  ```
-  files_to_prompt/cli.py
-  ---
-    1  import os
-    2  from fnmatch import fnmatch
-    3
-    4  import click
-    ...
-  ```
-
-- `-0/--null`: Use NUL character as separator when reading paths from stdin. Useful when filenames may contain spaces.
-
-  ```bash
-  find . -name "*.py" -print0 | files-to-prompt --null
-  ```
-
-### Example
-
-Suppose you have a directory structure like this:
-
-```
-my_directory/
-├── file1.txt
-├── file2.txt
-├── .hidden_file.txt
-├── temp.log
-└── subdirectory/
-    └── file3.txt
+```sh
+prompt-budget tests src --focus 'test_login.py' --focus 'auth*.py' -e py -n -m \
+  --max-tokens 8000 -o review.md --manifest plan.json
 ```
 
-Running `files-to-prompt my_directory` will output:
+**Review just the staged files**, including names with spaces.
 
-```
-my_directory/file1.txt
----
-Contents of file1.txt
----
-my_directory/file2.txt
----
-Contents of file2.txt
----
-my_directory/subdirectory/file3.txt
----
-Contents of file3.txt
----
+```sh
+git diff --cached --name-only -z --diff-filter=ACMR | prompt-budget -0 -m --max-tokens 6000
 ```
 
-If you run `files-to-prompt my_directory --include-hidden`, the output will also include `.hidden_file.txt`:
+This reads current working-tree contents for those paths. Check for unstaged edits.
 
-```
-my_directory/.hidden_file.txt
----
-Contents of .hidden_file.txt
----
-...
+**Estimate a directory** without emitting its text.
+
+```sh
+prompt-budget . -e py --encoding cl100k_base --dry-run
 ```
 
-If you run `files-to-prompt my_directory --ignore "*.log"`, the output will exclude `temp.log`:
+## What the limit means
 
-```
-my_directory/file1.txt
----
-Contents of file1.txt
----
-my_directory/file2.txt
----
-Contents of file2.txt
----
-my_directory/subdirectory/file3.txt
----
-Contents of file3.txt
----
-```
+- `--focus GLOB` prioritizes a full path or basename. The first matching pattern
+  wins. Order is stable within each priority. Unmatched paths are tried last.
+- `--max-tokens N` admits complete blocks in order. Oversized files are skipped
+  and smaller files can still fit later. This greedy selection can leave room
+  unused. If none fit, a normal run fails and leaves an existing output intact.
+- `--dry-run` writes JSON to stdout without creating or replacing the prompt or
+  manifest. `--manifest FILE` saves a separate report during a normal run.
+  Reports include paths, sizes and decisions, without source contents.
+- `--encoding` supports `o200k_base` (default) and `cl100k_base`. The final text is
+  counted as ordinary text including the closing wrapper. Reserve extra space
+  for questions, chat framing, tools and replies. Other tokenizers can differ.
+- Output is UTF-8. The original plain text, `-m` Markdown and `-c` XML-style
+  formats support `-n` line numbers. XML-style output contains raw file contents.
+  Use `-o` for a file or leave it out for stdout. Diagnostics go to stderr.
 
-If you run `files-to-prompt my_directory --ignore "sub*"`, the output will exclude all files in `subdirectory/` (unless you also specify `--ignore-files-only`):
+## Choosing files
 
-```
-my_directory/file1.txt
----
-Contents of file1.txt
----
-my_directory/file2.txt
----
-Contents of file2.txt
----
-```
+Repeat `-e py -e md` for extensions, `--ignore '*.log'` for name filters, or
+`--ignore-files-only` to limit those patterns to files. Hidden entries and
+Git-ignored paths are skipped by default in directory scans. The immediate
+parent's and nested ignore files are applied with
+[pathspec](https://github.com/cpburnz/python-pathspec). Use `--include-hidden`
+or `--ignore-gitignore` deliberately. Symlinks, .git entries, repeated files
+and specified destinations are skipped. Explicit file paths, including stdin,
+bypass directory filters. Review the plan and resulting text before sharing.
+Only use manageable text inputs as files are read into memory.
 
-### Reading from stdin
+## Development and attribution
 
-The tool can also read paths from standard input. This can be used to pipe in the output of another command:
-
-```bash
-# Find files modified in the last day
-find . -mtime -1 | files-to-prompt
+```sh
+python -m pip install -e '.[test]'
+python -m pytest
 ```
 
-When using the `--null` (or `-0`) option, paths are expected to be NUL-separated (useful when dealing with filenames containing spaces):
-
-```bash
-find . -name "*.txt" -print0 | files-to-prompt --null
-```
-
-You can mix and match paths from command line arguments and stdin:
-
-```bash
-# Include files modified in the last day, and also include README.md
-find . -mtime -1 | files-to-prompt README.md
-```
-
-### Claude XML Output
-
-Anthropic has provided [specific guidelines](https://docs.anthropic.com/claude/docs/long-context-window-tips) for optimally structuring prompts to take advantage of Claude's extended context window.
-
-To structure the output in this way, use the optional `--cxml` flag, which will produce output like this:
-
-```xml
-<documents>
-<document index="1">
-<source>my_directory/file1.txt</source>
-<document_content>
-Contents of file1.txt
-</document_content>
-</document>
-<document index="2">
-<source>my_directory/file2.txt</source>
-<document_content>
-Contents of file2.txt
-</document_content>
-</document>
-</documents>
-```
-
-## --markdown fenced code block output
-
-The `--markdown` option will output the files as fenced code blocks, which can be useful for pasting into Markdown documents.
-
-```bash
-files-to-prompt path/to/directory --markdown
-```
-The language tag will be guessed based on the filename.
-
-If the code itself contains triple backticks the wrapper around it will use one additional backtick.
-
-Example output:
-`````
-myfile.py
-```python
-def my_function():
-    return "Hello, world!"
-```
-other.js
-```javascript
-function myFunction() {
-    return "Hello, world!";
-}
-```
-file_with_triple_backticks.md
-````markdown
-This file has its own
-```
-fenced code blocks
-```
-Inside it.
-````
-`````
-
-## Development
-
-To contribute to this tool, first checkout the code. Then create a new virtual environment:
-
-```bash
-cd files-to-prompt
-python -m venv venv
-source venv/bin/activate
-```
-
-Now install the dependencies and test dependencies:
-
-```bash
-pip install -e '.[test]'
-```
-
-To run the tests:
-
-```bash
-pytest
-```
+The changes address the use cases in upstream [issue #65](https://github.com/simonw/files-to-prompt/issues/65)
+and [issue #48](https://github.com/simonw/files-to-prompt/issues/48) through local
+counting and user-defined priority. There is no model call or automatic relevance
+ranking. See [NOTICE](NOTICE) and the original [Apache 2.0 license](LICENSE).

@@ -1,26 +1,28 @@
+# Modified by gal111111 for the separately installable budget fork.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "files-to-prompt"
-version = "0.6"
-description = "Concatenate a directory full of files into a single prompt for use with LLMs"
+name = "files-to-prompt-budget"
+version = "0.1.0"
+description = "Fit whole files into a measured AI prompt budget and explain what was skipped"
 readme = "README.md"
-authors = [{name = "Simon Willison"}]
-license = {text = "Apache-2.0"}
-requires-python = ">=3.8"
-classifiers = [
-    "License :: OSI Approved :: Apache Software License"
-]
-dependencies = [
-    "click"
-]
+authors = [{name = "Simon Willison"}, {name = "gal111111"}]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = ["click>=8.2,<9", "tiktoken>=0.9,<1", "pathspec>=1.0,<2"]
 
 [project.urls]
-Homepage = "https://github.com/simonw/files-to-prompt"
-Changelog = "https://github.com/simonw/files-to-prompt/releases"
-Issues = "https://github.com/simonw/files-to-prompt/issues"
-CI = "https://github.com/simonw/files-to-prompt/actions"
+Homepage = "https://github.com/gal111111/files-to-prompt-budget"
+Upstream = "https://github.com/simonw/files-to-prompt"
 
-[project.entry-points.console_scripts]
-files-to-prompt = "files_to_prompt.cli:cli"
+[project.scripts]
+prompt-budget = "files_to_prompt_budget.cli:cli"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["files_to_prompt_budget"]

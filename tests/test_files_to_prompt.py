@@ -1,10 +1,11 @@
+# Modified by gal111111 for Click 8.2+ and the renamed budget fork.
 import os
-import pytest
 import re
 
+import pytest
 from click.testing import CliRunner
 
-from files_to_prompt.cli import cli
+from files_to_prompt_budget.cli import cli
 
 
 def filenames_from_cxml(cxml_string):
@@ -235,7 +236,7 @@ def test_mixed_paths_with_options(tmpdir):
 
 
 def test_binary_file_warning(tmpdir):
-    runner = CliRunner(mix_stderr=False)
+    runner = CliRunner()
     with tmpdir.as_cwd():
         os.makedirs("test_dir")
         with open("test_dir/binary_file.bin", "wb") as f:
@@ -354,7 +355,7 @@ def test_line_numbers(tmpdir):
 @pytest.mark.parametrize(
     "input,extra_args",
     (
-        ("test_dir1/file1.txt\ntest_dir2/file2.txt", []),
+        ("test_dir1/file1.txt test_dir2/file2.txt", []),
         ("test_dir1/file1.txt\ntest_dir2/file2.txt", []),
         ("test_dir1/file1.txt\0test_dir2/file2.txt", ["--null"]),
         ("test_dir1/file1.txt\0test_dir2/file2.txt", ["-0"]),
